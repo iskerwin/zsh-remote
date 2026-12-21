@@ -70,7 +70,7 @@ plug "iskerwin/zsh-ui"                      # 1. 任意位置；放最前最简�
 plug "zap-zsh/supercharge"                  # 2. compinit（或你自己的 compinit 调用）
 plug "iskerwin/zsh-remote"                  # 3. 在 compinit 之后
 CF_PATHS=( ~/.zshrc ~/.config/zsh ${ZSH_REMOTE_DIR-} )
-plug "iskerwin/command-finder"              # 4. 在 zsh-remote 之后，CF_PATHS 才能列出它的命令
+plug "iskerwin/zsh-launcher"                # 4. 在 zsh-remote 之后，CF_PATHS 才能列出它的命令
 plug "zsh-users/zsh-syntax-highlighting"    # 5. 包装 widget 的插件放最后
 ```
 

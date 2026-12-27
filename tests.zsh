@@ -274,38 +274,49 @@ tab_run() {
     ( source $tmp/load.zsh
       _RMT_HELPER=$tmp/pick-helper
       _fzf_complete() { command cat >/dev/null; LBUFFER+=$PICK; }
-      PICK=$1 LBUFFER=$3 prefix=
+      PICK=$1 LBUFFER=$3 RBUFFER=' | tee log' prefix=
       $2 >/dev/null 2>&1 || :   # returns 1 when nothing is picked
+      [[ $RBUFFER == ' | tee log' ]] || print -r -- "right side changed: $RBUFFER"
       print -r -- "$LBUFFER" )
 }
 export PATH="$tmp/sftp-bin:$PATH"
-assert 'ftp \<Tab>: line becomes ftp-open <alias>' 'ftp-open nas ' "$(tab_run nas _fzf_complete_ftp 'ftp ')"
-assert 'sftp-open \<Tab>: line becomes sftp-open <alias>' 'sftp-open web ' "$(tab_run web _fzf_complete_sftp-open 'sftp-open ')"
+assert 'ftp \<Tab>: ftp is kept' 'ftp nas' "$(tab_run nas _fzf_complete_ftp 'ftp ')"
+assert 'sftp-open \<Tab>: line kept' 'sftp-open web' "$(tab_run web _fzf_complete_sftp-open 'sftp-open ')"
 assert 'sftp \<Tab>: options are kept' 'sftp -P 2222 web' "$(tab_run web _fzf_complete_sftp 'sftp -P 2222 ')"
 assert 'ftp-open \<Tab>: --tui is kept' 'ftp-open --tui nas' "$(tab_run nas _fzf_complete_ftp-open 'ftp-open --tui ')"
-assert 'telnet \<Tab>: line becomes telnet-to <alias>' 'telnet-to sw ' "$(tab_run sw _fzf_complete_telnet 'telnet ')"
-assert 'ssh \<Tab>: keeps typed arguments, ssh becomes ssh-to' 'ssh-to -p 2222 web' "$(tab_run web _fzf_complete_ssh 'ssh -p 2222 ')"
+assert 'telnet \<Tab>: telnet is kept' 'telnet sw' "$(tab_run sw _fzf_complete_telnet 'telnet ')"
+assert 'ssh \<Tab>: ssh and typed arguments are kept' 'ssh -p 2222 web' "$(tab_run web _fzf_complete_ssh 'ssh -p 2222 ')"
 assert 'ssh-to \<Tab>: line kept' 'ssh-to web' "$(tab_run web _fzf_complete_ssh-to 'ssh-to ')"
-assert 'ssh \<Tab>: an assignment before ssh is not rewritten' 'FOO=1 ssh web' "$(tab_run web _fzf_complete_ssh 'FOO=1 ssh ')"
+assert 'ssh \<Tab>: an assignment before ssh is kept' 'FOO=1 ssh web' "$(tab_run web _fzf_complete_ssh 'FOO=1 ssh ')"
 # fzf --zsh loaded after the plugin redefines _fzf_complete_ssh / _telnet; the first prompt takes them back
 claimed=$(source $tmp/load.zsh
     _fzf_complete_ssh() { print stub; }; _fzf_complete_telnet() { print stub; }
     for f in $precmd_functions; do $f; done
     print -r -- ${functions[_fzf_complete_ssh]:#*stub*}:${functions[_fzf_complete_telnet]:#*stub*}:${precmd_functions[(r)_rmt_fzf_reclaim]-})
 assert 'fzf loaded later: the first prompt installs the pickers and drops the hook' yes \
-    "$([[ $claimed == *'ssh-to'*:*_rmt_fzf_complete_open*: ]] && print yes)"
+    "$([[ $claimed == *'_rmt_fzf_complete ssh'*:*'_rmt_fzf_complete telnet'*: ]] && print yes)"
+# What fzf returns is a row; telnet and ftp get an address they can use, the others the alias
+post_run() { ( source $tmp/load.zsh; REMOTE_TELNET_CONFIG=$tmp/post.telnet REMOTE_FTP_CONFIG=$tmp/post.ftp
+    local kind=$2 _rmt_address=$3; print -r -- $1$'\tx\ty' | _rmt_fzf_complete_post ) }
+print -r -- $'Host sw1\n    HostName 192.0.2.1\nHost sw2\n    HostName 192.0.2.2\n    Port 2323' > $tmp/post.telnet
+print -r -- $'Host nas1\n    HostName nas.example.com' > $tmp/post.ftp
+assert 'telnet \<Tab>: the address of the alias' 192.0.2.1 "$(post_run sw1 telnet 1)"
+assert 'telnet \<Tab>: the port when it is not 23' '192.0.2.2 2323' "$(post_run sw2 telnet 1)"
+assert 'ftp \<Tab>: the address of the alias' nas.example.com "$(post_run nas1 ftp 1)"
+assert 'telnet-to \<Tab>: the alias' sw2 "$(post_run sw2 telnet '')"
 assert '\<Tab>: nothing picked leaves the line' 'ftp ' "$(tab_run '' _fzf_complete_ftp 'ftp ')"
 # ssh-ag clear with a fake ssh-add: asks in a terminal, and only removes the keys it listed
-# clear_run <answer> [keys, empty for none] [non-empty: the list changes] [arguments] → what the fake agent was told, and the status
+# clear_run <answer> [keys, empty for none] [1: the list changes, fail: the second listing prints the same and fails] [arguments] → what the fake agent was told, and the status
 print -r -- 'compdef() { :; }
 ssh-add() {
     case $1 in
-        -l) [[ -s $K/keys ]] && command cat $K/keys || return 1 ;;
+        -l) [[ -s $K/keys ]] || return 1
+            command cat $K/keys; [[ $CHANGE != fail || ! -e $K/asked ]] || return 2 ;;
         -D) print removed >> $K/log ;;
     esac
 }
 source $1/zsh-remote.plugin.zsh
-_ui_confirm() { print -r -- "$1" > $K/asked; [[ -n $CHANGE ]] && print other > $K/keys; [[ $ANSWER == y ]]; }
+_ui_confirm() { print -r -- "$1" > $K/asked; [[ $CHANGE == 1 ]] && print other > $K/keys; [[ $ANSWER == y ]]; }
 ssh-ag clear $=ARGS; print rc=$? >> $K/log' > $tmp/clear.zsh
 zmodload zsh/zpty
 clear_run() {
@@ -323,6 +334,7 @@ clear_run n 'only-key' >/dev/null
 assert 'ssh-ag clear: counts one key as one' 'Remove all keys from the agent (1)?' "$(<$asked)"
 assert 'ssh-ag clear: an empty agent' 'rc=1' "$(clear_run y '')"
 assert 'ssh-ag clear: the list changed while asking' 'rc=1' "$(clear_run y keys 1)"
+assert 'ssh-ag clear: the second listing fails with the same output' 'rc=1' "$(clear_run y keys fail)"
 assert 'ssh-ag clear: no extra arguments' 'rc=2' "$(clear_run y keys '' all)"
 assert 'ssh-ag clear: no terminal, no removal' 'rc=2' \
     "$(K=$tmp/noterm; mkdir -p $K; print k1 > $K/keys; HOME=$tmp K=$K ANSWER=y CHANGE= ARGS= zsh -f $tmp/clear.zsh $here </dev/null >/dev/null 2>&1; print -r -- ${(f)"$(<$K/log)"})"

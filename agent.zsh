@@ -84,12 +84,14 @@ _ssha_picker() {
 # Remove every key, only after a yes in a terminal and only if the list is still the one shown
 _ssha_clear() {
     (( ! $# )) && [[ -t 0 ]] || { _ui_err 'ssh-ag clear takes no arguments and needs a terminal to ask in'; return 2; }
-    local before
+    local before after
     before=$(ssh-add -l) && [[ -n $before ]] || { _ui_err 'no keys to remove, or the agent does not answer'; return 1; }
     local -a keys=( "${(@f)before}" )
     print -r -- "$before"
     _ui_confirm "Remove all keys from the agent ($#keys)?" || return 1
-    [[ $(ssh-add -l) == "$before" ]] || { _ui_err 'the keys changed while asking; nothing removed'; return 1; }
+    # The status counts too: an agent that lists and fails is not one to act on
+    after=$(ssh-add -l) || { _ui_err 'the agent stopped answering; nothing removed'; return 1; }
+    [[ $after == "$before" ]] || { _ui_err 'the keys changed while asking; nothing removed'; return 1; }
     ssh-add -D
 }
 

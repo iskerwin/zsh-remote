@@ -176,7 +176,8 @@ _rmt_fzf_reclaim() { _rmt_fzf_claim; add-zsh-hook -d precmd _rmt_fzf_reclaim; }
 autoload -Uz add-zsh-hook
 add-zsh-hook precmd _rmt_fzf_reclaim
 
-# _rmt_fzf_complete <kind> <args...>: the kind's picker as completion;
+# _rmt_fzf_complete <kind> <args...>: the kind's picker as completion. Only the word being completed
+# changes: the command, its options and what is right of the cursor stay as typed;
 # status 1 when nothing was picked
 _rmt_fzf_complete() {
     local kind=$1 before=$LBUFFER
@@ -187,14 +188,15 @@ _rmt_fzf_complete() {
     [[ $LBUFFER != "$before" ]]
 }
 
-# Same, and a bare "<command> <alias>" becomes "<open command> <alias> "; a line with options
-# (sftp -P 2222, ftp-open --tui) or anything else on it is kept as typed
-_rmt_fzf_complete_open() {
-    _rmt_fzf_complete "$@" || return
-    local -a w=( ${(z)LBUFFER} )
-    (( $#w == 2 )) || return 0
-    LBUFFER="$_rmt_kind_open[$1] $w[-1] "
+# fzf hands back the whole row; keep the alias. telnet and ftp themselves do not read our host files:
+# with _rmt_address set, the alias becomes its address, and the port when it is not the usual one
+_rmt_fzf_complete_post() {
+    local name=$(cut -f1) proto REPLY
+    [[ -n $name ]] || return 0
+    if [[ -n ${_rmt_address-} ]] && _rmt_proto "$name" $kind && proto=$REPLY && _rmt_resolve "$name" $proto; then
+        _rmt_default_port $proto
+        name=$_rmt_g[hostname]
+        [[ $_rmt_g[port] == $REPLY ]] || name+=" $_rmt_g[port]"
+    fi
+    print -r -- "$name"
 }
-
-# fzf hands back the whole row; keep the alias
-_rmt_fzf_complete_post() { cut -f1; }

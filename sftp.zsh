@@ -61,7 +61,7 @@ _sftp-open() {
 compdef _rmt_pick_complete sftp-pick
 compdef _sftp-open sftp-open
 
-_fzf_complete_sftp()           { _rmt_fzf_complete_open sftp "$@"; }
-_fzf_complete_sftp-open()      { _rmt_fzf_complete_open sftp "$@"; }
+_fzf_complete_sftp()           { _rmt_fzf_complete sftp "$@"; }
+_fzf_complete_sftp-open()      { _rmt_fzf_complete sftp "$@"; }
 _fzf_complete_sftp_post()      { _rmt_fzf_complete_post; }
 _fzf_complete_sftp-open_post() { _rmt_fzf_complete_post; }

@@ -116,7 +116,7 @@ compdef _rmt_pick_complete ftp-pick
 compdef _rmt_cmp_help ftp-cfg
 compdef _ftp-open ftp-open
 
-_fzf_complete_ftp()           { _rmt_fzf_complete_open ftp "$@"; }
-_fzf_complete_ftp-open()      { _rmt_fzf_complete_open ftp "$@"; }
+_fzf_complete_ftp()           { local _rmt_address=1; _rmt_fzf_complete ftp "$@"; }
+_fzf_complete_ftp-open()      { _rmt_fzf_complete ftp "$@"; }
 _fzf_complete_ftp_post()      { _rmt_fzf_complete_post; }
 _fzf_complete_ftp-open_post() { _rmt_fzf_complete_post; }

@@ -281,6 +281,9 @@ tab_run() {
 export PATH="$tmp/sftp-bin:$PATH"
 assert 'ftp \<Tab>: line becomes ftp-open <alias>' 'ftp-open nas ' "$(tab_run nas _fzf_complete_ftp 'ftp ')"
 assert 'sftp-open \<Tab>: line becomes sftp-open <alias>' 'sftp-open web ' "$(tab_run web _fzf_complete_sftp-open 'sftp-open ')"
+assert 'sftp \<Tab>: options are kept' 'sftp -P 2222 web' "$(tab_run web _fzf_complete_sftp 'sftp -P 2222 ')"
+assert 'ftp-open \<Tab>: --tui is kept' 'ftp-open --tui nas' "$(tab_run nas _fzf_complete_ftp-open 'ftp-open --tui ')"
+assert 'telnet \<Tab>: line becomes telnet-to <alias>' 'telnet-to sw ' "$(tab_run sw _fzf_complete_telnet 'telnet ')"
 assert 'ssh \<Tab>: keeps typed arguments, ssh becomes ssh-to' 'ssh-to -p 2222 web' "$(tab_run web _fzf_complete_ssh 'ssh -p 2222 ')"
 assert 'ssh-to \<Tab>: line kept' 'ssh-to web' "$(tab_run web _fzf_complete_ssh-to 'ssh-to ')"
 assert 'ssh \<Tab>: an assignment before ssh is not rewritten' 'FOO=1 ssh web' "$(tab_run web _fzf_complete_ssh 'FOO=1 ssh ')"
@@ -292,6 +295,38 @@ claimed=$(source $tmp/load.zsh
 assert 'fzf loaded later: the first prompt installs the pickers and drops the hook' yes \
     "$([[ $claimed == *'ssh-to'*:*_rmt_fzf_complete_open*: ]] && print yes)"
 assert '\<Tab>: nothing picked leaves the line' 'ftp ' "$(tab_run '' _fzf_complete_ftp 'ftp ')"
+# ssh-ag clear with a fake ssh-add: asks in a terminal, and only removes the keys it listed
+# clear_run <answer> [keys, empty for none] [non-empty: the list changes] [arguments] → what the fake agent was told, and the status
+print -r -- 'compdef() { :; }
+ssh-add() {
+    case $1 in
+        -l) [[ -s $K/keys ]] && command cat $K/keys || return 1 ;;
+        -D) print removed >> $K/log ;;
+    esac
+}
+source $1/zsh-remote.plugin.zsh
+_ui_confirm() { print -r -- "$1" > $K/asked; [[ -n $CHANGE ]] && print other > $K/keys; [[ $ANSWER == y ]]; }
+ssh-ag clear $=ARGS; print rc=$? >> $K/log' > $tmp/clear.zsh
+zmodload zsh/zpty
+clear_run() {
+    local K=$(mktemp -d $tmp/clear.XXXXXX) out
+    [[ -n ${2-k} ]] && print -rl -- ${=2-k1 k2} > $K/keys
+    zpty clr "env HOME=$tmp K=$K ANSWER=$1 CHANGE=${3-} ARGS=${4-} zsh -f $tmp/clear.zsh ${(q)here}"
+    while zpty -r clr out; do :; done
+    zpty -d clr 2>/dev/null
+    print -r -- ${(j: :)${(f)"$(<$K/log)"}}
+    asked=$K/asked
+}
+assert 'ssh-ag clear: yes removes the keys' 'removed rc=0' "$(clear_run y)"
+assert 'ssh-ag clear: no keeps them' 'rc=1' "$(clear_run n)"
+clear_run n 'only-key' >/dev/null
+assert 'ssh-ag clear: counts one key as one' 'Remove all keys from the agent (1)?' "$(<$asked)"
+assert 'ssh-ag clear: an empty agent' 'rc=1' "$(clear_run y '')"
+assert 'ssh-ag clear: the list changed while asking' 'rc=1' "$(clear_run y keys 1)"
+assert 'ssh-ag clear: no extra arguments' 'rc=2' "$(clear_run y keys '' all)"
+assert 'ssh-ag clear: no terminal, no removal' 'rc=2' \
+    "$(K=$tmp/noterm; mkdir -p $K; print k1 > $K/keys; HOME=$tmp K=$K ANSWER=y CHANGE= ARGS= zsh -f $tmp/clear.zsh $here </dev/null >/dev/null 2>&1; print -r -- ${(f)"$(<$K/log)"})"
+assert 'ssh-ag: no key in the picker removes everything' no "$(command grep -q 'ctrl-x' $here/agent.zsh && print yes || print no)"
 help=$(source $tmp/load.zsh; ssh-to -h; telnet-to --help; sftp-open -h; ftp-open -h)
 assert 'open commands -h list their session commands' yes \
     "${${(M)help:#*ssh-to*'~.'*telnet-to*'Ctrl-] quit'*sftp-open*mirror*ftp-open*'#_Proto ftps'*}:+yes}"

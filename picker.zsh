@@ -187,10 +187,12 @@ _rmt_fzf_complete() {
     [[ $LBUFFER != "$before" ]]
 }
 
-# Same, and the picked host turns the line into "<open command> <alias> "
+# Same, and a bare "<command> <alias>" becomes "<open command> <alias> "; a line with options
+# (sftp -P 2222, ftp-open --tui) or anything else on it is kept as typed
 _rmt_fzf_complete_open() {
     _rmt_fzf_complete "$@" || return
     local -a w=( ${(z)LBUFFER} )
+    (( $#w == 2 )) || return 0
     LBUFFER="$_rmt_kind_open[$1] $w[-1] "
 }
 

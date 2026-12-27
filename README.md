@@ -15,10 +15,10 @@ Your SSH, SFTP, Telnet and FTP hosts in fzf pickers, read from ssh-config-style 
 | `ftp-pick` · `ftp-open <alias>` | FTP / FTPS servers from `~/.ssh/ftp_config`, password in the keychain |
 | `ssh-cfg` · `telnet-cfg` · `ftp-cfg` | Edit a host file (through `chezmoi edit --apply` when chezmoi manages it, else `$VISUAL` / `$EDITOR`); `^E` in a picker does the same |
 | `remote-doctor` | Which helper tools are installed, and how to install the missing ones |
-| `ssh-ag [status \| clear]` | Add and remove ssh-agent keys with fzf |
+| `ssh-ag [status \| clear]` | Add and remove ssh-agent keys with fzf; `clear` removes all of them, after asking |
 | `net-backup [alias\|@group...]` | Back up switch, router and firewall configs (Ruijie, Cisco, Huawei, H3C) over SSH or Telnet |
 
-Every command answers `-h`. In a picker: `↵` open, `^T` test the connection, `^E` edit the config file, `^Y` copy the alias, `^O` two-pane browser (SFTP / FTP), `^A` add the host's keys to ssh-agent (SSH), `^/` toggle the preview. `ssh \<Tab>` and friends open the picker as completion.
+Every command answers `-h`. In a picker: `↵` open, `^T` test the connection, `^E` edit the config file, `^Y` copy the alias, `^O` two-pane browser (SFTP / FTP), `^A` add the host's keys to ssh-agent (SSH), `^/` toggle the preview. `ssh \<Tab>` and friends open the picker as completion; options already typed are kept (`sftp -P 2222 \<Tab>`).
 
 ## Requirements
 

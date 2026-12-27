@@ -4,7 +4,7 @@
 # Usage:
 #   ssh-ag             — key picker: Enter adds/removes the key, list stays open
 #   ssh-ag status      — agent socket and loaded keys
-#   ssh-ag clear       — remove all keys from the agent
+#   ssh-ag clear       — remove all keys from the agent, after asking
 #   ssh-ag help
 #
 # Agent lifecycle: use the launchd agent (SSH_AUTH_SOCK from launchd). With
@@ -64,7 +64,7 @@ _ssha_picker() {
     local h=${(q)_RMT_HELPER} label
     _ui_fzf_label grn " $_rmt_i[key]  ssh-agent"; label=$REPLY
     local pkeys; _ui_fzf_keys cyn '^/' Hide; pkeys=$REPLY
-    _ui_fzf_keys blu '↵' 'Add/Remove' '^X' 'Remove all' Esc Quit
+    _ui_fzf_keys blu '↵' 'Add/Remove' Esc Quit
     "$_RMT_HELPER" keys | fzf "${_rmt_fzf_opts[@]}" \
         --with-nth=3 \
         --input-label="$label" \
@@ -74,7 +74,6 @@ _ssha_picker() {
         --preview="$h key {1} {2}" \
         --info-command='n=$FZF_MATCH_COUNT; [ "$n" = 1 ] && echo "1 key" || echo "$n keys"' \
         --bind="enter:execute($h toggle {1} {2})+reload($h keys)" \
-        --bind="ctrl-x:execute-silent(ssh-add -D)+reload($h keys)" \
         >/dev/null
     return 0
 }
@@ -82,18 +81,30 @@ _ssha_picker() {
 # ══════════════════════════════════════════════
 # Entry point
 # ══════════════════════════════════════════════
+# Remove every key, only after a yes in a terminal and only if the list is still the one shown
+_ssha_clear() {
+    (( ! $# )) && [[ -t 0 ]] || { _ui_err 'ssh-ag clear takes no arguments and needs a terminal to ask in'; return 2; }
+    local before
+    before=$(ssh-add -l) && [[ -n $before ]] || { _ui_err 'no keys to remove, or the agent does not answer'; return 1; }
+    local -a keys=( "${(@f)before}" )
+    print -r -- "$before"
+    _ui_confirm "Remove all keys from the agent ($#keys)?" || return 1
+    [[ $(ssh-add -l) == "$before" ]] || { _ui_err 'the keys changed while asking; nothing removed'; return 1; }
+    ssh-add -D
+}
+
 # @desc: Manage ssh-agent keys with fzf
 # @usage: ssh-ag [status | clear]
 ssh-ag() {
     case ${1:-} in
         "")     _ssha_ensure_agent && _ssha_picker ;;
         status) "$_RMT_HELPER" status ;;
-        clear)  ssh-add -D ;;
+        clear)  shift; _ssha_clear "$@" ;;
         help|-h|--help)
             _ui_head ssh-ag 'ssh-agent key manager'
             _ui_cmd ssh-ag 'pick keys to add / remove (fzf)' 16
             _ui_cmd 'ssh-ag status' 'agent socket and loaded keys' 16
-            _ui_cmd 'ssh-ag clear' 'remove all keys from the agent' 16
+            _ui_cmd 'ssh-ag clear' 'remove all keys from the agent (asks first)' 16
             ;;
         *)
             _ui_err "ssh-ag: unknown command '$1'"
@@ -106,7 +117,7 @@ ssh-ag() {
 _ssha_complete() {
     local -a cmds=(
         'status:Show agent status and loaded keys'
-        'clear:Remove all keys from the agent'
+        'clear:Remove all keys from the agent (asks first)'
         'help:Show help'
     )
     _describe 'command' cmds

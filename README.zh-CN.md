@@ -15,10 +15,10 @@
 | `ftp-pick` · `ftp-open <别名>` | `~/.ssh/ftp_config` 中的 FTP / FTPS 服务器，密码存在钥匙串 |
 | `ssh-cfg` · `telnet-cfg` · `ftp-cfg` | 编辑主机文件（由 chezmoi 管理时用 `chezmoi edit --apply`，否则用 `$VISUAL` / `$EDITOR`）；选择器里按 `^E` 效果相同 |
 | `remote-doctor` | 列出已安装的辅助工具，以及缺失工具的安装方法 |
-| `ssh-ag [status \| clear]` | 用 fzf 添加和移除 ssh-agent 中的密钥 |
+| `ssh-ag [status \| clear]` | 用 fzf 添加和移除 ssh-agent 中的密钥；`clear` 确认后移除全部 |
 | `net-backup [别名\|@分组...]` | 通过 SSH 或 Telnet 备份交换机、路由器和防火墙的配置（锐捷、思科、华为、H3C） |
 
-每个命令都支持 `-h`。选择器中：`↵` 打开，`^T` 测试连接，`^E` 编辑配置文件，`^Y` 复制别名，`^O` 两栏文件管理器（SFTP / FTP），`^A` 把主机的密钥加入 ssh-agent（SSH），`^/` 显示或隐藏预览。`ssh \<Tab>` 等补全会打开选择器。
+每个命令都支持 `-h`。选择器中：`↵` 打开，`^T` 测试连接，`^E` 编辑配置文件，`^Y` 复制别名，`^O` 两栏文件管理器（SFTP / FTP），`^A` 把主机的密钥加入 ssh-agent（SSH），`^/` 显示或隐藏预览。`ssh \<Tab>` 等补全会打开选择器，已输入的选项会保留（`sftp -P 2222 \<Tab>`）。
 
 ## 依赖
 

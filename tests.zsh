@@ -295,14 +295,25 @@ claimed=$(source $tmp/load.zsh
     print -r -- ${functions[_fzf_complete_ssh]:#*stub*}:${functions[_fzf_complete_telnet]:#*stub*}:${precmd_functions[(r)_rmt_fzf_reclaim]-})
 assert 'fzf loaded later: the first prompt installs the pickers and drops the hook' yes \
     "$([[ $claimed == *'_rmt_fzf_complete ssh'*:*'_rmt_fzf_complete telnet'*: ]] && print yes)"
-# What fzf returns is a row; telnet and ftp get an address they can use, the others the alias
+# What fzf returns is a row (post runs with ksh_arrays, as fzf calls it); telnet and ftp get an address they can use, the others the alias
 post_run() { ( source $tmp/load.zsh; REMOTE_TELNET_CONFIG=$tmp/post.telnet REMOTE_FTP_CONFIG=$tmp/post.ftp
-    local kind=$2 _rmt_address=$3; print -r -- $1$'\tx\ty' | _rmt_fzf_complete_post ) }
+    local kind=$2 _rmt_address=$3; setopt ksh_arrays; print -r -- $1$'\tx\ty' | _rmt_fzf_complete_post 2>$tmp/post.err ) }
 print -r -- $'Host sw1\n    HostName 192.0.2.1\nHost sw2\n    HostName 192.0.2.2\n    Port 2323' > $tmp/post.telnet
-print -r -- $'Host nas1\n    HostName nas.example.com' > $tmp/post.ftp
+print -r -- $'Host nas1\n    HostName nas.example.com\nHost sec1\n    HostName fixture.invalid\n    #_Proto ftps\nHost sec2\n    HostName fixture.invalid\n    #_Proto ftps\n    Port 2121' > $tmp/post.ftp
 assert 'telnet \<Tab>: the address of the alias' 192.0.2.1 "$(post_run sw1 telnet 1)"
 assert 'telnet \<Tab>: the port when it is not 23' '192.0.2.2 2323' "$(post_run sw2 telnet 1)"
 assert 'ftp \<Tab>: the address of the alias' nas.example.com "$(post_run nas1 ftp 1)"
+for name in sec1 sec2; do
+    assert "ftp \\<Tab>: FTPS is not filled in ($name)" '' "$(post_run $name ftp 1)"
+    assert "ftp \\<Tab>: FTPS points to ftp-open ($name)" yes "$(command grep -q "ftp-open $name" $tmp/post.err && print yes)"
+done
+assert 'ftp-open \<Tab>: an FTPS alias is fine' sec1 "$(post_run sec1 ftp '')"
+assert 'ftp \<Tab>: an unknown alias is not filled in' '' "$(post_run gone ftp 1)"
+assert 'telnet \<Tab>: an unknown alias is not filled in' '' "$(post_run gone telnet 1)"
+assert 'telnet \<Tab>: an address that cannot be read is not filled in' '' \
+    "$( _rmt_resolve() { return 1; }; functions[keep]=$functions[_rmt_resolve]; source $tmp/load.zsh; functions[_rmt_resolve]=$functions[keep]
+        REMOTE_TELNET_CONFIG=$tmp/post.telnet; kind=telnet _rmt_address=1; print sw1 | _rmt_fzf_complete_post 2>/dev/null )"
+assert '\<Tab>: cancelled, nothing comes back' '' "$(post_run '' ftp 1)"
 assert 'telnet-to \<Tab>: the alias' sw2 "$(post_run sw2 telnet '')"
 assert '\<Tab>: nothing picked leaves the line' 'ftp ' "$(tab_run '' _fzf_complete_ftp 'ftp ')"
 # ssh-ag clear with a fake ssh-add: asks in a terminal, and only removes the keys it listed

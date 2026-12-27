@@ -18,7 +18,7 @@ Your SSH, SFTP, Telnet and FTP hosts in fzf pickers, read from ssh-config-style 
 | `ssh-ag [status \| clear]` | Add and remove ssh-agent keys with fzf; `clear` removes all of them, after asking |
 | `net-backup [alias\|@group...]` | Back up switch, router and firewall configs (Ruijie, Cisco, Huawei, H3C) over SSH or Telnet |
 
-Every command answers `-h`. In a picker: `↵` open, `^T` test the connection, `^E` edit the config file, `^Y` copy the alias, `^O` two-pane browser (SFTP / FTP), `^A` add the host's keys to ssh-agent (SSH), `^/` toggle the preview. `ssh \<Tab>` and friends open the picker as completion; only the host is filled in, and the command, its options and the text after the cursor stay as typed (`sftp -P 2222 \<Tab>`). `telnet` and `ftp` get the address, since they don't read these aliases. For highlighting or the two-pane browser, start with `ssh-to` or `sftp-open --tui`.
+Every command answers `-h`. In a picker: `↵` open, `^T` test the connection, `^E` edit the config file, `^Y` copy the alias, `^O` two-pane browser (SFTP / FTP), `^A` add the host's keys to ssh-agent (SSH), `^/` toggle the preview. `ssh \<Tab>` and friends open the picker as completion; only the host is filled in, and the command, its options and the text after the cursor stay as typed (`sftp -P 2222 \<Tab>`). `telnet` and `ftp` get the address, since they don't read these aliases; `ftp` has no TLS, so FTPS hosts are refused there (use `ftp-open`). For highlighting or the two-pane browser, start with `ssh-to` or `sftp-open --tui`.
 
 ## Requirements
 

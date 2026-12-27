@@ -189,11 +189,18 @@ _rmt_fzf_complete() {
 }
 
 # fzf hands back the whole row; keep the alias. telnet and ftp themselves do not read our host files:
-# with _rmt_address set, the alias becomes its address, and the port when it is not the usual one
+# with _rmt_address set, the alias becomes its address, and the port when it is not the usual one.
+# Nothing is filled in when that would connect some other way: ftp has no TLS, so an FTPS host is
+# refused, and an alias that cannot be read is not passed on as if it were an address
 _rmt_fzf_complete_post() {
+    emulate -L zsh   # fzf calls this with ksh_arrays set
     local name=$(cut -f1) proto REPLY
     [[ -n $name ]] || return 0
-    if [[ -n ${_rmt_address-} ]] && _rmt_proto "$name" $kind && proto=$REPLY && _rmt_resolve "$name" $proto; then
+    if [[ -n ${_rmt_address-} ]]; then
+        _rmt_proto "$name" $kind && proto=$REPLY && _rmt_resolve "$name" $proto && [[ -n $_rmt_g[hostname] ]] \
+            || { print -u2; _ui_warn "cannot read the address of $name; use $_rmt_kind_open[$kind] $name" >&2; return 0; }
+        [[ $proto != ftps ]] \
+            || { print -u2; _ui_warn "$name is FTPS and ftp has no TLS; use ftp-open $name" >&2; return 0; }
         _rmt_default_port $proto
         name=$_rmt_g[hostname]
         [[ $_rmt_g[port] == $REPLY ]] || name+=" $_rmt_g[port]"
